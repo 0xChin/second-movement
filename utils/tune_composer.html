@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signal Tune Composer</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: #eee;
+        }
+        h1 { text-align: center; color: #00d4ff; }
+        h3 { color: #00d4ff; margin-top: 0; }
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        button:hover { transform: scale(1.05); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        #recordBtn { background: #e74c3c; color: white; }
+        #recordBtn.recording { background: #27ae60; animation: pulse 1s infinite; }
+        #clearBtn { background: #95a5a6; color: white; }
+        #playBtn { background: #3498db; color: white; }
+        #stopPlayBtn { background: #e74c3c; color: white; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .piano-container {
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+        .piano {
+            display: flex;
+            justify-content: center;
+            position: relative;
+            height: 150px;
+            min-width: max-content;
+            margin: 0 auto;
+        }
+        .key {
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 6px;
+            font-size: 9px;
+            font-weight: bold;
+        }
+        .white {
+            width: 32px;
+            height: 130px;
+            background: linear-gradient(to bottom, #f8f8f8, #fff);
+            border: 1px solid #aaa;
+            border-radius: 0 0 4px 4px;
+            color: #333;
+            z-index: 0;
+        }
+        .white:hover { background: #e0e0e0; }
+        .white.active { background: #00d4ff !important; }
+        .black {
+            width: 22px;
+            height: 80px;
+            background: linear-gradient(to bottom, #444, #000);
+            border-radius: 0 0 3px 3px;
+            color: #fff;
+            font-size: 7px;
+            margin-left: -11px;
+            margin-right: -11px;
+            z-index: 1;
+        }
+        .black:hover { background: #555; }
+        .black.active { background: #0099cc !important; }
+        .status {
+            text-align: center;
+            margin: 10px 0;
+            font-size: 14px;
+            color: #888;
+        }
+        .status.recording { color: #e74c3c; font-weight: bold; }
+        .current-note {
+            text-align: center;
+            font-size: 18px;
+            color: #00d4ff;
+            height: 30px;
+            margin: 10px 0;
+        }
+        .info {
+            background: #16213e;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 13px;
+        }
+        .info p { margin: 4px 0; }
+        .columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        @media (max-width: 800px) {
+            .columns { grid-template-columns: 1fr; }
+        }
+        .panel {
+            background: #0d0d1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        .events-list {
+            max-height: 350px;
+            overflow-y: auto;
+        }
+        .event-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            background: #1a1a2e;
+            border-radius: 4px;
+            margin-bottom: 4px;
+            font-size: 13px;
+        }
+        .event-row.playing {
+            background: #2d4a2d;
+            border: 1px solid #4a4;
+        }
+        .event-row.rest {
+            background: #2a2a3e;
+            opacity: 0.8;
+        }
+        .event-row .note-name {
+            width: 60px;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+        .event-row.rest .note-name {
+            color: #888;
+        }
+        .event-row input {
+            width: 50px;
+            padding: 4px 6px;
+            border: 1px solid #444;
+            border-radius: 3px;
+            background: #0d0d1a;
+            color: #fff;
+            font-size: 12px;
+            text-align: center;
+        }
+        .event-row .duration-label {
+            color: #888;
+            font-size: 11px;
+        }
+        .event-row .delete-btn {
+            background: #c0392b;
+            color: white;
+            border: none;
+            padding: 3px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            margin-left: auto;
+        }
+        .event-row .delete-btn:hover {
+            background: #e74c3c;
+        }
+        #tuneName {
+            background: #1a1a2e;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            width: 100%;
+        }
+        #codeOutput {
+            background: #000;
+            color: #0f0;
+            padding: 12px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            white-space: pre;
+            overflow-x: auto;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        #copyBtn {
+            background: #9b59b6;
+            color: white;
+            margin-top: 10px;
+            width: 100%;
+        }
+        #importBtn {
+            background: #27ae60;
+            color: white;
+            margin-top: 10px;
+            width: 100%;
+        }
+        #codeInput {
+            background: #000;
+            color: #0f0;
+            padding: 12px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            width: 100%;
+            height: 150px;
+            border: 1px solid #444;
+            resize: vertical;
+            margin-bottom: 10px;
+        }
+        #codeInput::placeholder {
+            color: #555;
+        }
+        .empty-message {
+            color: #666;
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+        }
+        .time-info {
+            font-size: 11px;
+            color: #666;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Signal Tune Composer</h1>
+
+    <div class="info">
+        <p><strong>Instructions:</strong> Click Record, play notes on the piano, then click Stop. Edit durations below, then copy the code.</p>
+        <p><strong>Timing:</strong> 1 tick = 1/64 second (~15.6ms). Duration 64 = 1 second.</p>
+    </div>
+
+    <div class="controls">
+        <button id="recordBtn" onclick="toggleRecord()">Record</button>
+        <button id="playBtn" onclick="playRecording()">Play</button>
+        <button id="stopPlayBtn" onclick="stopPlayback()" style="display:none;">Stop</button>
+        <button id="clearBtn" onclick="clearRecording()">Clear</button>
+    </div>
+
+    <div class="status" id="status">Ready to record</div>
+    <div class="current-note" id="currentNote"></div>
+
+    <div class="piano-container">
+        <div class="piano" id="piano"></div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 20px;">
+        <h3>Import Existing Tune</h3>
+        <textarea id="codeInput" placeholder="Paste tune code here, e.g.:
+static int8_t signal_tune_zelda[] = {
+    BUZZER_NOTE_E6, 8,
+    BUZZER_NOTE_G6, 8,
+    BUZZER_NOTE_REST, 4,
+    0
+};"></textarea>
+        <button id="importBtn" onclick="importCode()">Import & Edit</button>
+    </div>
+
+    <div class="columns">
+        <div class="panel">
+            <h3>Recorded Events</h3>
+            <div class="events-list" id="eventsList">
+                <div class="empty-message">Record some notes to see them here</div>
+            </div>
+            <div class="time-info" id="totalTime"></div>
+        </div>
+        <div class="panel">
+            <h3>Generated Code</h3>
+            <input type="text" id="tuneName" placeholder="Tune name (e.g., my_tune)" value="my_tune">
+            <div id="codeOutput">// Record a tune to generate code</div>
+            <button id="copyBtn" onclick="copyCode()">Copy to Clipboard</button>
+        </div>
+    </div>
+
+    <script>
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+        let isPlaying = false;
+        let playbackTimeouts = [];
+
+        // Build all notes with their properties
+        const notes = [];
+        const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const isBlackKey = [false, true, false, true, false, false, true, false, true, false, true, false];
+
+        for (let octave = 4; octave <= 8; octave++) {
+            for (let i = 0; i < 12; i++) {
+                const noteName = noteNames[i];
+                const isSharp = isBlackKey[i];
+                const semitonesFromA4 = (octave - 4) * 12 + i - 9;
+                const freq = 440 * Math.pow(2, semitonesFromA4 / 12);
+
+                let buzzerName;
+                if (isSharp) {
+                    const baseNote = noteName[0];
+                    const nextNote = noteNames[(i + 1) % 12];
+                    const nextOctave = (i === 11) ? octave + 1 : octave;
+                    buzzerName = `BUZZER_NOTE_${baseNote}${octave}SHARP_${nextNote}${nextOctave}FLAT`;
+                } else {
+                    buzzerName = `BUZZER_NOTE_${noteName}${octave}`;
+                }
+
+                notes.push({
+                    name: noteName + octave,
+                    displayName: noteName.replace('#', '#') + octave,
+                    octave,
+                    freq,
+                    buzzerName,
+                    isBlack: isSharp
+                });
+            }
+        }
+
+        let isRecording = false;
+        let recording = [];
+        let lastNoteEndTime = 0;
+        let activeNotes = {};
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playNote(freq, duration = 0.15) {
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'square';
+            osc.frequency.value = freq;
+
+            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function buildPiano() {
+            const piano = document.getElementById('piano');
+            piano.innerHTML = '';
+
+            notes.forEach((note, index) => {
+                const key = document.createElement('div');
+                key.className = `key ${note.isBlack ? 'black' : 'white'}`;
+                key.dataset.index = index;
+                key.textContent = note.displayName;
+
+                key.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    handleNoteStart(index);
+                });
+                key.addEventListener('mouseup', () => handleNoteEnd(index));
+                key.addEventListener('mouseleave', () => {
+                    if (activeNotes[index]) handleNoteEnd(index);
+                });
+
+                key.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    handleNoteStart(index);
+                });
+                key.addEventListener('touchend', () => handleNoteEnd(index));
+
+                piano.appendChild(key);
+            });
+        }
+
+        function handleNoteStart(index) {
+            if (activeNotes[index]) return;
+
+            const note = notes[index];
+            playNote(note.freq, 0.5);
+
+            const keys = document.querySelectorAll('.key');
+            keys[index].classList.add('active');
+            document.getElementById('currentNote').textContent = note.displayName + ' → ' + note.buzzerName;
+
+            if (isRecording) {
+                const now = Date.now();
+
+                if (recording.length > 0 && lastNoteEndTime > 0) {
+                    const restDuration = Math.round((now - lastNoteEndTime) / 15.625);
+                    if (restDuration > 0) {
+                        recording.push({ type: 'rest', duration: Math.min(restDuration, 127) });
+                    }
+                }
+
+                activeNotes[index] = { startTime: now, note };
+            }
+        }
+
+        function handleNoteEnd(index) {
+            const keys = document.querySelectorAll('.key');
+            if (keys[index]) keys[index].classList.remove('active');
+
+            if (isRecording && activeNotes[index]) {
+                const now = Date.now();
+                const duration = Math.max(1, Math.round((now - activeNotes[index].startTime) / 15.625));
+
+                recording.push({
+                    type: 'note',
+                    buzzerName: activeNotes[index].note.buzzerName,
+                    name: activeNotes[index].note.displayName,
+                    freq: activeNotes[index].note.freq,
+                    duration: Math.min(duration, 127)
+                });
+
+                lastNoteEndTime = now;
+                updateUI();
+            }
+
+            delete activeNotes[index];
+        }
+
+        function toggleRecord() {
+            isRecording = !isRecording;
+            const btn = document.getElementById('recordBtn');
+            const status = document.getElementById('status');
+
+            if (isRecording) {
+                stopPlayback();
+                recording = [];
+                lastNoteEndTime = 0;
+                activeNotes = {};
+                btn.textContent = 'Stop';
+                btn.classList.add('recording');
+                status.textContent = 'Recording... Play notes on the piano';
+                status.classList.add('recording');
+                updateUI();
+            } else {
+                btn.textContent = 'Record';
+                btn.classList.remove('recording');
+                const noteCount = recording.filter(r => r.type === 'note').length;
+                status.textContent = `Recorded ${noteCount} notes`;
+                status.classList.remove('recording');
+                updateUI();
+            }
+        }
+
+        function clearRecording() {
+            stopPlayback();
+            recording = [];
+            activeNotes = {};
+            lastNoteEndTime = 0;
+            updateUI();
+            document.getElementById('status').textContent = 'Ready to record';
+            document.getElementById('currentNote').textContent = '';
+        }
+
+        function updateUI() {
+            updateEventsList();
+            updateOutput();
+            updateTotalTime();
+        }
+
+        function updateEventsList() {
+            const container = document.getElementById('eventsList');
+
+            if (recording.length === 0) {
+                container.innerHTML = '<div class="empty-message">Record some notes to see them here</div>';
+                return;
+            }
+
+            container.innerHTML = '';
+
+            recording.forEach((event, index) => {
+                const row = document.createElement('div');
+                row.className = `event-row ${event.type === 'rest' ? 'rest' : ''}`;
+                row.dataset.index = index;
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'note-name';
+                nameSpan.textContent = event.type === 'rest' ? 'REST' : event.name;
+
+                const durationInput = document.createElement('input');
+                durationInput.type = 'number';
+                durationInput.min = '1';
+                durationInput.max = '127';
+                durationInput.value = event.duration;
+                durationInput.addEventListener('change', (e) => {
+                    const val = Math.max(1, Math.min(127, parseInt(e.target.value) || 1));
+                    e.target.value = val;
+                    recording[index].duration = val;
+                    updateOutput();
+                    updateTotalTime();
+                });
+
+                const label = document.createElement('span');
+                label.className = 'duration-label';
+                label.textContent = 'ticks';
+
+                const msLabel = document.createElement('span');
+                msLabel.className = 'duration-label';
+                msLabel.textContent = `(${Math.round(event.duration * 15.625)}ms)`;
+
+                durationInput.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value) || 1;
+                    msLabel.textContent = `(${Math.round(val * 15.625)}ms)`;
+                });
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.textContent = '✕';
+                deleteBtn.onclick = () => {
+                    recording.splice(index, 1);
+                    updateUI();
+                };
+
+                row.appendChild(nameSpan);
+                row.appendChild(durationInput);
+                row.appendChild(label);
+                row.appendChild(msLabel);
+                row.appendChild(deleteBtn);
+
+                container.appendChild(row);
+            });
+        }
+
+        function updateTotalTime() {
+            const total = recording.reduce((sum, e) => sum + e.duration, 0);
+            const ms = Math.round(total * 15.625);
+            document.getElementById('totalTime').textContent =
+                recording.length > 0 ? `Total: ${total} ticks (${ms}ms / ${(ms/1000).toFixed(2)}s)` : '';
+        }
+
+        function updateOutput() {
+            const tuneName = document.getElementById('tuneName').value || 'my_tune';
+            const output = document.getElementById('codeOutput');
+
+            if (recording.length === 0) {
+                output.textContent = '// Record a tune to generate code';
+                return;
+            }
+
+            let code = `static int8_t signal_tune_${tuneName}[] = {\n`;
+
+            recording.forEach(event => {
+                if (event.type === 'note') {
+                    code += `    ${event.buzzerName}, ${event.duration},\n`;
+                } else {
+                    code += `    BUZZER_NOTE_REST, ${event.duration},\n`;
+                }
+            });
+
+            code += '    0\n};';
+            output.textContent = code;
+        }
+
+        function copyCode() {
+            const code = document.getElementById('codeOutput').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                const btn = document.getElementById('copyBtn');
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy to Clipboard', 2000);
+            });
+        }
+
+        function stopPlayback() {
+            isPlaying = false;
+            playbackTimeouts.forEach(t => clearTimeout(t));
+            playbackTimeouts = [];
+            document.getElementById('playBtn').style.display = '';
+            document.getElementById('stopPlayBtn').style.display = 'none';
+            document.querySelectorAll('.event-row.playing').forEach(el => el.classList.remove('playing'));
+        }
+
+        function playRecording() {
+            if (recording.length === 0) return;
+            if (isPlaying) {
+                stopPlayback();
+                return;
+            }
+
+            initAudio();
+            isPlaying = true;
+            document.getElementById('playBtn').style.display = 'none';
+            document.getElementById('stopPlayBtn').style.display = '';
+
+            let delay = 0;
+            const rows = document.querySelectorAll('.event-row');
+
+            recording.forEach((event, index) => {
+                const eventDelay = delay;
+                const duration = event.duration * 15.625;
+
+                const timeout = setTimeout(() => {
+                    if (!isPlaying) return;
+
+                    // Highlight current event
+                    rows.forEach(r => r.classList.remove('playing'));
+                    if (rows[index]) rows[index].classList.add('playing');
+
+                    if (event.type === 'note' && event.freq) {
+                        playNote(event.freq, duration / 1000);
+                    }
+                }, eventDelay);
+
+                playbackTimeouts.push(timeout);
+                delay += duration;
+            });
+
+            // End playback
+            const endTimeout = setTimeout(() => {
+                stopPlayback();
+            }, delay + 100);
+            playbackTimeouts.push(endTimeout);
+        }
+
+        function importCode() {
+            const code = document.getElementById('codeInput').value;
+            if (!code.trim()) {
+                alert('Please paste some tune code first');
+                return;
+            }
+
+            // Try to extract tune name from the declaration
+            const nameMatch = code.match(/signal_tune_(\w+)\s*\[\]/);
+            if (nameMatch) {
+                document.getElementById('tuneName').value = nameMatch[1];
+            }
+
+            // Parse all BUZZER_NOTE entries with their durations
+            const pattern = /BUZZER_NOTE_(\w+)\s*,\s*(\d+)/g;
+            const newRecording = [];
+            let match;
+
+            while ((match = pattern.exec(code)) !== null) {
+                const noteName = match[1];
+                const duration = parseInt(match[2]);
+
+                if (noteName === 'REST') {
+                    newRecording.push({ type: 'rest', duration });
+                } else {
+                    // Find the matching note in our notes array
+                    const noteData = findNoteByBuzzerName('BUZZER_NOTE_' + noteName);
+                    if (noteData) {
+                        newRecording.push({
+                            type: 'note',
+                            buzzerName: 'BUZZER_NOTE_' + noteName,
+                            name: noteData.displayName,
+                            freq: noteData.freq,
+                            duration
+                        });
+                    } else {
+                        // Unknown note, still add it for editing
+                        newRecording.push({
+                            type: 'note',
+                            buzzerName: 'BUZZER_NOTE_' + noteName,
+                            name: noteName,
+                            freq: 440,
+                            duration
+                        });
+                    }
+                }
+            }
+
+            if (newRecording.length === 0) {
+                alert('No valid BUZZER_NOTE entries found in the pasted code');
+                return;
+            }
+
+            recording = newRecording;
+            updateUI();
+            document.getElementById('status').textContent = `Imported ${newRecording.filter(r => r.type === 'note').length} notes`;
+        }
+
+        function findNoteByBuzzerName(buzzerName) {
+            return notes.find(n => n.buzzerName === buzzerName);
+        }
+
+        document.getElementById('tuneName').addEventListener('input', updateOutput);
+        buildPiano();
+    </script>
+</body>
+</html>

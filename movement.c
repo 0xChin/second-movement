@@ -64,6 +64,10 @@ movement_event_t event;
 int8_t _movement_dst_offset_cache[NUM_ZONE_NAMES] = {0};
 #define TIMEZONE_DOES_NOT_OBSERVE (-127)
 
+// Signal tune globals - pointer to current tune and index
+int8_t *signal_tune = signal_tune_default;
+uint8_t signal_tune_index = 0;
+
 void cb_mode_btn_interrupt(void);
 void cb_light_btn_interrupt(void);
 void cb_alarm_btn_interrupt(void);

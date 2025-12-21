@@ -33,7 +33,8 @@ const watch_face_t watch_faces[] = {
     countdown_face,
     alarm_face,
     settings_face,
-    set_time_face};
+    set_time_face,
+    signal_tune_face};
 
 #define MOVEMENT_NUM_FACES (sizeof(watch_faces) / sizeof(watch_face_t))
 
@@ -44,9 +45,6 @@ const watch_face_t watch_faces[] = {
  * If you don't want any faces to be excluded, set this to 0 and a long Mode press will have no effect.
  */
 #define MOVEMENT_SECONDARY_FACE_INDEX 4
-
-/* Custom hourly chime tune. Check movement_custom_signal_tunes.h for options. */
-#define SIGNAL_TUNE_DEFAULT
 
 /* Determines the intensity of the led colors
  * Set a hex value 0-15 with 0x0 being off and 0xF being max intensity
